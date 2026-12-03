@@ -43,6 +43,23 @@ async function main() {
       if (filled.count > 0) console.log(`Image restored: ${name}`);
     }
 
+    // Alérgenos del menú base (aprobados el 25-11-2026): solo donde estén vacíos
+    const BASE_ALLERGENS: Record<string, string[]> = {
+      'Alitas Chill': ['Lácteos'],
+      'Cheese Burger': ['Gluten', 'Lácteos', 'Huevo', 'Mostaza'],
+      'Chicken Buffalo': ['Gluten', 'Lácteos', 'Huevo', 'Picante'],
+      'Clásica': ['Gluten', 'Lácteos', 'Huevo', 'Mostaza'],
+      'Cesar Burger': ['Gluten', 'Lácteos', 'Huevo', 'Pescado'],
+      'Parrillera': ['Gluten', 'Lácteos', 'Huevo'],
+      'Portobello': ['Gluten', 'Lácteos', 'Huevo'],
+      'Bacon Cheese': ['Gluten', 'Lácteos', 'Huevo'],
+      'Callejera': ['Gluten', 'Lácteos', 'Huevo'],
+      'Paletas': ['Lácteos', 'Gluten'],
+    };
+    for (const [name, allergens] of Object.entries(BASE_ALLERGENS)) {
+      await prisma.product.updateMany({ where: { name, allergens: { isEmpty: true } }, data: { allergens } });
+    }
+
     // ── Pizzas y sushi (menú aprobado el 27-11-2026). Se crean UNA vez: si la
     // categoría ya existe no se toca nada (lo que se edite o borre en el admin se respeta).
     const MENU_ADDITIONS: {
