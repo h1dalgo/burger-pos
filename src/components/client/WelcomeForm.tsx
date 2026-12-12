@@ -44,6 +44,13 @@ export default function WelcomeForm() {
   // El nombre se pide al enviar el pedido: aquí solo se entra al menú.
   useEffect(() => {
     router.prefetch('/menu');
+    // el código del 3D (three.js) se baja mientras el cliente mira esta pantalla:
+    // al entrar al menú, la pantalla de carga dura mucho menos
+    const t = setTimeout(() => {
+      void import('./burger3d/Burger3D').catch(() => {});
+      void import('./burger3d/Item3D').catch(() => {});
+    }, 600);
+    return () => clearTimeout(t);
   }, [router]);
 
   return (

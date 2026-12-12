@@ -32,6 +32,8 @@ interface Props {
   paused?: boolean;
   /** Ingredientes de las hamburguesas del menú: se preparan en ratos libres. */
   prewarm?: string[][];
+  /** Avisa una vez cuando el primer producto ya se ve (3D dibujado, o sin 3D). */
+  onFirstReady?: () => void;
 }
 
 const AUTO_MS = 7000;
@@ -41,7 +43,7 @@ const AUTO_MS = 7000;
  * arman solas capa por capa sobre una tabla de madera; deslizar cambia de
  * producto y avanza solo si nadie lo toca.
  */
-export default function MenuShowcase({ slides, onOpen, paused = false, prewarm }: Props) {
+export default function MenuShowcase({ slides, onOpen, paused = false, prewarm, onFirstReady }: Props) {
   const reduced = useReducedMotion();
   const addSimple = useCartStore((s) => s.addSimple);
   const [index, setIndex] = useState(0);
@@ -89,6 +91,16 @@ export default function MenuShowcase({ slides, onOpen, paused = false, prewarm }
     },
     []
   );
+
+  // primer producto visible → la pantalla de carga del menú se puede ir
+  const firstReadyRef = useRef(onFirstReady);
+  useEffect(() => {
+    firstReadyRef.current = onFirstReady;
+  });
+  const firstShown = readyBurger || readyItem || no3d;
+  useEffect(() => {
+    if (firstShown) firstReadyRef.current?.();
+  }, [firstShown]);
 
   if (!slide) return null;
   const p = slide.product;

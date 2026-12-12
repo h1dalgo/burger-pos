@@ -946,3 +946,55 @@ body:has(.noir) {
     text-align: center;
   }
 }
+
+/* Pantalla de carga del menú: una hamburguesa que se arma (solo CSS, liviana) */
+.menu-loader-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.45));
+}
+.menu-loader-stack > span {
+  display: block;
+  width: 78px;
+  animation: mls-drop 1.9s cubic-bezier(0.23, 1, 0.32, 1) infinite both;
+  transform-origin: 50% 100%;
+}
+.mls-bun-top {
+  height: 24px;
+  border-radius: 40px 40px 8px 8px;
+  background: linear-gradient(180deg, #e3b066 0%, #b97a34 100%);
+  animation-delay: 0.42s !important;
+}
+.mls-cheese {
+  height: 6px;
+  width: 84px !important;
+  border-radius: 3px;
+  background: #f2c14e;
+  animation-delay: 0.28s !important;
+}
+.mls-patty {
+  height: 14px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #6a3520 0%, #4a2213 100%);
+  animation-delay: 0.14s !important;
+}
+.mls-bun-bottom {
+  height: 12px;
+  border-radius: 6px 6px 14px 14px;
+  background: linear-gradient(180deg, #c98a40 0%, #a96a2a 100%);
+  animation-delay: 0s !important;
+}
+@keyframes mls-drop {
+  0% { transform: translateY(-30px); opacity: 0; }
+  16% { transform: translateY(0) scaleY(0.82); opacity: 1; }
+  24% { transform: translateY(0) scaleY(1); opacity: 1; }
+  82% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(0); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-loader-stack > span {
+    animation: none;
+  }
+}

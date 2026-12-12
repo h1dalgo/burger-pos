@@ -19,6 +19,7 @@ import CategoryNav from '@/components/client/CategoryNav';
 import ProductCard from '@/components/client/ProductCard';
 import MenuSearch from '@/components/client/MenuSearch';
 import MenuShowcase, { type ShowcaseSlide } from '@/components/client/MenuShowcase';
+import MenuLoadingScreen from '@/components/client/MenuLoadingScreen';
 import ProductModal from '@/components/client/ProductModal';
 import CartFloatingButton from '@/components/client/CartFloatingButton';
 import CartDrawer from '@/components/client/CartDrawer';
@@ -175,6 +176,32 @@ export default function MenuPage() {
     fetchMenu();
   }, [fetchMenu]);
 
+  // ── Pantalla de carga: tapa el menú hasta que el primer 3D ya se ve (así la
+  // hamburguesa aparece fluida, armándose). Nunca más de ~3 s, y solo la primera
+  // vez por visita: al volver del carrito el 3D ya está en caché.
+  const [booting, setBooting] = useState(true);
+  const [showcaseReady, setShowcaseReady] = useState(false);
+  useEffect(() => {
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem('menu-booted') === '1';
+    } catch {
+      /* sin almacenamiento: se muestra igual */
+    }
+    // ya se vio en esta visita: se va enseguida (el 3D ya está en caché); si no, a los ~3 s como máximo
+    // el tope cuenta desde que se abrió la página (performance.now()), no desde que React arrancó
+    const cap = setTimeout(() => setBooting(false), seen ? 0 : Math.max(0, 2800 - performance.now()));
+    return () => clearTimeout(cap);
+  }, []);
+  useEffect(() => {
+    if (booting) return;
+    try {
+      sessionStorage.setItem('menu-booted', '1');
+    } catch {
+      /* sin almacenamiento */
+    }
+  }, [booting]);
+
   const retryLoad = () => {
     setLoading(true);
     setError('');
@@ -249,6 +276,14 @@ export default function MenuPage() {
     const pick = (v: string) => all.filter((s) => s.variant === v);
     return [...pick('burger').slice(0, 3), ...pick('pizza').slice(0, 1), ...pick('sushi').slice(0, 1), ...pick('drink').slice(0, 1), ...pick('dessert').slice(0, 1)];
   })();
+  // listo para quitar la pantalla de carga: menú bajado y el primer 3D ya dibujado (o no hay escaparate)
+  const contentReady = !loading && (!!error || showcaseReady || showcase.length === 0);
+  useEffect(() => {
+    if (!booting || !contentReady) return;
+    // mínimo ~0,5 s para que no sea un parpadeo
+    const t = setTimeout(() => setBooting(false), Math.max(0, 600 - performance.now()));
+    return () => clearTimeout(t);
+  }, [booting, contentReady]);
 
   return (
     <div className="min-h-screen pb-[calc(8rem+env(safe-area-inset-bottom))]">
@@ -416,6 +451,7 @@ export default function MenuPage() {
             onOpen={setSelectedProduct}
             paused={!!selectedProduct || !!editingItem || cartOpen}
             prewarm={burgerPrewarm}
+            onFirstReady={() => setShowcaseReady(true)}
           />
         )}
 
@@ -504,6 +540,17 @@ export default function MenuPage() {
             tableCount={tableCount}
             current={tableNumber}
             onSelect={handleTableSelect}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {booting && (
+          <MenuLoadingScreen
+            key="menu-loader"
+            progress={loading ? 0.35 : contentReady ? 1 : 0.75}
+            label={loading ? 'Trayendo el menú…' : contentReady ? '¡Listo!' : 'Preparando la cocina…'}
+            brand={business?.name}
           />
         )}
       </AnimatePresence>
