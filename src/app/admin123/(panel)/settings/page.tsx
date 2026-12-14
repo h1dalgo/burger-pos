@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { X, Loader2, Check, Store, DollarSign, Clock, Smartphone, ReceiptText } from 'lucide-react';
+import { X, Loader2, Check, Store, DollarSign, Clock, Smartphone, ReceiptText, RefreshCw } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
@@ -36,6 +36,10 @@ export default function AdminSettingsPage() {
   const [tableCount, setTableCount] = useState(10);
   const [rate, setRate] = useState('');
   const [rateUpdatedAt, setRateUpdatedAt] = useState<string | null>(null);
+  const [rateAuto, setRateAuto] = useState(true);
+  const [rateSource, setRateSource] = useState<string | null>(null);
+  const [rateNext, setRateNext] = useState<{ rate: number; date: string } | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const [isOpen, setIsOpen] = useState(true);
   const [cashShifts, setCashShifts] = useState(false);
   const [openTime, setOpenTime] = useState('');
@@ -59,6 +63,9 @@ export default function AdminSettingsPage() {
     setTableCount(data.tableCount ?? 10);
     setRate(data.exchangeRate ? String(data.exchangeRate) : '');
     setRateUpdatedAt(data.rateUpdatedAt);
+    setRateAuto(data.rateAuto ?? true);
+    setRateSource(data.rateSource ?? null);
+    setRateNext(data.rateNext && data.rateNextDate ? { rate: Number(data.rateNext), date: data.rateNextDate } : null);
     setIsOpen(data.isOpen ?? true);
     setCashShifts(!!data.cashShiftsEnabled);
     setOpenTime(data.openTime ?? '');
@@ -99,6 +106,27 @@ export default function AdminSettingsPage() {
     reader.readAsDataURL(file);
   };
 
+  // trae la tasa del BCV en el momento (sin esperar al reloj del servidor)
+  const syncRate = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      const res = await fetch('/api/admin/rate-sync', { method: 'POST' });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error);
+      const fresh = await fetch('/api/settings', { cache: 'no-store' }).then((x) => x.json());
+      setRate(fresh.exchangeRate ? String(fresh.exchangeRate) : '');
+      setRateUpdatedAt(fresh.rateUpdatedAt);
+      setRateSource(fresh.rateSource ?? null);
+      setRateNext(fresh.rateNext && fresh.rateNextDate ? { rate: Number(fresh.rateNext), date: fresh.rateNextDate } : null);
+      toast.success(body?.changed ? 'Tasa actualizada con el BCV' : 'La tasa ya está al día');
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : 'No pudimos leer la tasa del BCV');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const handleSave = async () => {
     if (saving) return;
     const r = rate.trim() ? Number(rate.replace(',', '.')) : 0;
@@ -116,6 +144,7 @@ export default function AdminSettingsPage() {
           logoUrl: logoUrl || null,
           tableCount,
           exchangeRate: r,
+          rateAuto,
           isOpen,
           cashShiftsEnabled: cashShifts,
           openTime,
@@ -157,12 +186,40 @@ export default function AdminSettingsPage() {
         </div>
       ) : (
         <div className="max-w-xl space-y-5">
-          <Section icon={DollarSign} title="Tasa del día" hint="Los precios se muestran en dólares y en bolívares con esta tasa. Déjala vacía para mostrar solo dólares.">
-            <label className="block">
-              <Label>Bolívares por dólar</Label>
-              <TextField inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="Ej: 36,50" />
+          <Section icon={DollarSign} title="Tasa del día" hint="Los precios se muestran en dólares y en bolívares con esta tasa.">
+            <label className="flex items-center justify-between gap-4">
+              <span>
+                <span className="block text-sm font-semibold text-carbon">Automática con el BCV</span>
+                <span className="block text-[12px] text-carbon/55">
+                  Toma el dólar oficial del BCV cada 30 minutos y lo aplica el día de su fecha valor. Apágalo para poner la tasa a mano.
+                </span>
+              </span>
+              <button type="button" role="switch" aria-checked={rateAuto} aria-label="Tasa automática con el BCV" onClick={() => setRateAuto((v) => !v)} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${rateAuto ? 'bg-mint' : 'bg-carbon/20'}`}>
+                <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${rateAuto ? 'left-6' : 'left-1'}`} />
+              </button>
             </label>
-            {rateUpdatedAt && <p className="text-[12px] text-carbon/50">Actualizada el {updated.format(new Date(rateUpdatedAt))}</p>}
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="block min-w-[10rem] flex-1">
+                <Label>Bolívares por dólar</Label>
+                <TextField inputMode="decimal" value={rate} readOnly={rateAuto} aria-readonly={rateAuto} onChange={(e) => setRate(e.target.value.replace(/[^\d.,]/g, ''))} placeholder={rateAuto ? 'Se llena sola con el BCV' : 'Ej: 36,50'} className={rateAuto ? 'opacity-70' : undefined} />
+              </label>
+              {rateAuto && (
+                <Button variant="outline" onClick={syncRate} disabled={syncing} aria-label="Traer la tasa del BCV ahora">
+                  <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
+                  {syncing ? 'Leyendo…' : 'Actualizar ahora'}
+                </Button>
+              )}
+            </div>
+            {rateUpdatedAt && (
+              <p className="text-[12px] text-carbon/50">
+                {rateSource && rateSource !== 'Manual' ? `Del ${rateSource === 'BCV' ? 'BCV' : 'BCV (vía DolarApi)'}` : rateSource === 'Manual' ? 'Puesta a mano' : 'Actualizada'} · {updated.format(new Date(rateUpdatedAt))}
+              </p>
+            )}
+            {rateAuto && rateNext && (
+              <p className="text-[12px] text-carbon/50">
+                El BCV ya publicó Bs {rateNext.rate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} para el {new Date(rateNext.date + 'T12:00:00').toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long' })}: se aplica sola ese día.
+              </p>
+            )}
           </Section>
 
           <Section icon={Clock} title="Horario" hint="Fuera de horario el menú se puede ver pero no se pueden enviar pedidos.">

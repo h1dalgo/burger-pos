@@ -12,6 +12,7 @@ export async function GET() {
       {
         ...s,
         exchangeRate: Number(s.exchangeRate),
+        rateNext: s.rateNext == null ? null : Number(s.rateNext),
         taxRate: Number(s.taxRate),
         ...openState(s),
         promotions: promos.map((p) => ({

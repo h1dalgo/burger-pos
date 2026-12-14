@@ -245,6 +245,13 @@ model BusinessSettings {
   /// Bolívares por dólar (0 = no mostrar bolívares)
   exchangeRate   Decimal   @default(0) @map("exchange_rate") @db.Decimal(14, 4)
   rateUpdatedAt  DateTime? @map("rate_updated_at")
+  /// true = la tasa se toma sola del BCV (dólar oficial)
+  rateAuto       Boolean   @default(true) @map("rate_auto")
+  /// De dónde salió la tasa vigente: "BCV", "DolarApi" o "Manual"
+  rateSource     String?   @map("rate_source")
+  /// Tasa que el BCV ya publicó para un día que aún no llega (su "Fecha Valor")
+  rateNext       Decimal?  @map("rate_next") @db.Decimal(14, 4)
+  rateNextDate   String?   @map("rate_next_date")
   /// Interruptor manual: false = cerrado aunque esté en horario
   isOpen         Boolean   @default(true) @map("is_open")
   /// "HH:MM" en la hora local del negocio; vacío = sin horario

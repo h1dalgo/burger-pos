@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { audit } from '@/lib/audit';
 import { prisma } from '@/lib/prisma';
 import { getSettings } from '@/lib/business';
+import { syncOfficialRate } from '@/lib/bcv';
 
 export const runtime = 'nodejs';
 
@@ -25,12 +26,16 @@ export async function PATCH(request: NextRequest) {
       if (!Number.isInteger(n) || n < 1 || n > 200) return NextResponse.json({ error: 'Número de mesas inválido' }, { status: 400 });
       data.tableCount = n;
     }
-    if (body.exchangeRate !== undefined) {
+    if (body.rateAuto !== undefined) data.rateAuto = !!body.rateAuto;
+    const auto = data.rateAuto !== undefined ? !!data.rateAuto : current.rateAuto;
+    // con la tasa automática, la tasa la pone el BCV: se ignora la del formulario
+    if (body.exchangeRate !== undefined && !auto) {
       const r = Number(body.exchangeRate);
       if (!Number.isFinite(r) || r < 0 || r > 1_000_000) return NextResponse.json({ error: 'Tasa inválida' }, { status: 400 });
       if (r !== Number(current.exchangeRate)) {
         data.exchangeRate = r;
         data.rateUpdatedAt = new Date();
+        data.rateSource = 'Manual';
       }
     }
     if (body.isOpen !== undefined) data.isOpen = !!body.isOpen;
@@ -67,6 +72,14 @@ export async function PATCH(request: NextRequest) {
     }
     // el menú abierto en los teléfonos se entera (tasa, horario)
     global.io?.emit('settings:updated');
+    // se acaba de encender la tasa automática: se trae del BCV ya mismo
+    if (data.rateAuto === true && !current.rateAuto) {
+      const r = await syncOfficialRate().catch(() => null);
+      if (r?.changed) {
+        const fresh = await getSettings();
+        return NextResponse.json({ ...fresh, exchangeRate: Number(fresh.exchangeRate) });
+      }
+    }
     return NextResponse.json({ ...settings, exchangeRate: Number(settings.exchangeRate) });
   } catch (error) {
     console.error('Update settings error:', error);

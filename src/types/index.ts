@@ -163,6 +163,12 @@ export interface BusinessSettings {
   tableCount: number;
   exchangeRate: number;
   rateUpdatedAt: string | null;
+  /** true = la tasa se toma sola del BCV */
+  rateAuto?: boolean;
+  rateSource?: string | null;
+  /** Tasa ya publicada por el BCV para un día que aún no llega */
+  rateNext?: number | null;
+  rateNextDate?: string | null;
   isOpen: boolean;
   openTime: string | null;
   closeTime: string | null;
